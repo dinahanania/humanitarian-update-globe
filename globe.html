@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Humanitarian Update — Q1 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #0D1B2A;
+    color: #fff;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1.5rem 1rem 2rem;
+    gap: 1rem;
+  }
+
+  .header {
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #112236;
+    border: 0.5px solid #1E3A5F;
+    border-radius: 12px;
+    padding: 0.6rem 1.1rem;
+  }
+  .header-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #7A9BBF;
+  }
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #FAC775;
+    background: rgba(186,117,23,0.18);
+    border: 0.5px solid rgba(239,159,39,0.5);
+    padding: 3px 9px;
+    border-radius: 99px;
+    letter-spacing: 0.04em;
+  }
+  .live-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: #EF9F27;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  canvas { border-radius: 50%; display: block; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+
+  .nav-row { display: flex; align-items: center; gap: 10px; }
+  .nav-btn {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: 0.5px solid #1E3A5F;
+    background: #112236;
+    color: #7A9BBF;
+    font-size: 15px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.12s;
+  }
+  .nav-btn:hover { background: #1E3A5F; }
+  .nav-lbl { font-size: 11px; color: #3A5A7A; min-width: 100px; text-align: center; }
+
+  .pills {
+    display: flex; flex-wrap: wrap; justify-content: center;
+    gap: 8px; width: 100%; max-width: 720px;
+  }
+  .pill {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 14px; border-radius: 99px;
+    border: 0.5px solid #1E3A5F; background: #112236;
+    color: #7A9BBF; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  .pill:hover { background: #1E3A5F; }
+  .pill.active { border-color: transparent; }
+  .pdot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  .info-panel {
+    width: 100%; max-width: 720px;
+    border: 0.5px solid #1E3A5F; border-radius: 12px;
+    background: #112236; overflow: hidden; transition: border-color 0.3s;
+  }
+  .info-head {
+    padding: 14px 18px 11px;
+    border-bottom: 0.5px solid #1E3A5F;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  }
+  .info-title-block { display: flex; flex-direction: column; gap: 4px; }
+  .info-tag {
+    display: inline-flex; align-items: center;
+    font-size: 9px; font-weight: 700; letter-spacing: 0.07em;
+    text-transform: uppercase; padding: 2px 9px;
+    border-radius: 99px; width: fit-content;
+  }
+  .info-title { font-size: 16px; font-weight: 600; color: #fff; line-height: 1.3; }
+  .info-sub { font-size: 12px; color: #7A9BBF; }
+  .info-ctr { font-size: 11px; color: #3A5A7A; white-space: nowrap; }
+  .info-body { padding: 13px 18px 10px; font-size: 13px; color: #94B8D8; line-height: 1.7; }
+
+  .stats-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 18px 14px; }
+  .stat-chip { padding: 4px 11px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+
+  .prog-wrap { padding: 0 18px 6px; }
+  .prog-label { font-size: 9px; color: #3A5A7A; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 4px; }
+  .prog-track { height: 3px; background: #1E3A5F; border-radius: 99px; overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
+
+  .info-source { padding: 8px 18px 14px; font-size: 10px; color: #2A4A6A; font-style: italic; line-height: 1.5; }
+  .empty-state { padding: 1.75rem 1.25rem; text-align: center; color: #2A4A6A; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <span class="header-title">Humanitarian Update — Q1 2026</span>
+  <span class="live-badge"><span class="live-dot"></span>Live Townhall</span>
+</div>
+
+<canvas id="globe" width="400" height="400"></canvas>
+
+<div class="nav-row">
+  <button class="nav-btn" id="bprev">&#8592;</button>
+  <button class="nav-btn" id="bspin">&#9654;</button>
+  <span class="nav-lbl" id="nlbl">Auto-spinning</span>
+  <button class="nav-btn" id="bnext">&#8594;</button>
+</div>
+
+<div class="pills" id="pills"></div>
+
+<div class="info-panel" id="info-panel">
+  <div class="empty-state" id="empty-state">Select a focus area above to begin</div>
+  <div id="panel-content" style="display:none;">
+    <div class="info-head">
+      <div class="info-title-block">
+        <span class="info-tag" id="i-tag"></span>
+        <span class="info-title" id="i-title"></span>
+        <span class="info-sub" id="i-sub"></span>
+      </div>
+      <span class="info-ctr" id="i-ctr"></span>
+    </div>
+    <div class="info-body" id="i-body"></div>
+    <div class="stats-row" id="i-stats"></div>
+    <div class="prog-wrap">
+      <div class="prog-label" id="i-prog-label"></div>
+      <div class="prog-track"><div class="prog-fill" id="i-prog" style="width:0%"></div></div>
+    </div>
+    <div class="info-source" id="i-source"></div>
+  </div>
+</div>
+
+<script>
+const REGIONS = [
+  {
+    name: "Myanmar",
+    color: "#534AB7",
+    tagBg: "rgba(83,74,183,0.22)", tagTc: "#AFA9EC", tagBd: "#534AB7",
+    tag: "Crisis Update",
+    title: "Myanmar: One year since the earthquake",
+    sub: "March 2025 earthquake compounding civil war",
+    body: "One year on from the devastating March 2025 earthquake, Myanmar faces a compounded emergency. The quake struck a country already four years into civil war, destroying infrastructure across Mandalay and Sagaing and displacing hundreds of thousands on top of existing conflict IDPs. Humanitarian access remains critically constrained.",
+    stats: [
+      { l:"Earthquake-affected",  v:"17.2M", bg:"rgba(216,90,48,0.18)",  tc:"#F0997B" },
+      { l:"Newly displaced",      v:"1.1M",  bg:"rgba(83,74,183,0.18)",  tc:"#AFA9EC" },
+      { l:"Buildings destroyed",  v:"65K+",  bg:"rgba(186,117,23,0.18)", tc:"#FAC775" },
+      { l:"Aid access",           v:"Severely limited", bg:"rgba(226,75,74,0.18)", tc:"#F09595" },
+    ],
+    prog: 28, pc: "#534AB7", progLabel: "Response funded",
+    lon: 96.1, lat: 19.7,
+    source: "Source: OCHA Myanmar Situation Report, 2025"
+  },
+  {
+    name: "South Sudan",
+    color: "#D85A30",
+    tagBg: "rgba(216,90,48,0.22)", tagTc: "#F0997B", tagBd: "#D85A30",
+    tag: "Breaking — week of 17 Mar 2026",
+    title: "South Sudan: Layered crisis at breaking point",
+    sub: "Akobo evacuation · cholera · famine risk · peace collapse",
+    body: "A compounding emergency is unfolding across Jonglei State. On 6 March, military forces ordered all UN and aid agency staff to evacuate Akobo East within four days, cutting humanitarian programmes for over 200,000 people — many already surviving on wild fruits and leaves. 280,000 people have been displaced since December 2025, with 100,000 having crossed into Ethiopia's already-strained Gambella region. 28 health and nutrition facilities in Jonglei have been destroyed or looted since January. A cholera outbreak is active in Ayod, Duk, and Uror counties. One in four children under five assessed in displaced communities has acute malnutrition — well above the 15% emergency threshold. The UN Security Council warned this month South Sudan is \"at a turning point\" with escalating atrocity risks. The 2026 Humanitarian Response Plan is only 28.5% funded.",
+    stats: [
+      { l:"People cut off — Akobo",        v:"200K+", bg:"rgba(226,75,74,0.18)",  tc:"#F09595" },
+      { l:"Displaced since Dec 2025",       v:"280K",  bg:"rgba(216,90,48,0.18)",  tc:"#F0997B" },
+      { l:"Children w/ acute malnutrition", v:"1 in 4",bg:"rgba(186,117,23,0.18)", tc:"#FAC775" },
+      { l:"2026 response funded",           v:"28.5%", bg:"rgba(226,75,74,0.18)",  tc:"#F09595" },
+    ],
+    prog: 28.5, pc: "#D85A30", progLabel: "2026 Humanitarian Response Plan funded",
+    lon: 31.6, lat: 6.9,
+    source: "Sources: Oxfam (12 Mar), UNICEF Flash Update (16 Mar), OCHA, IRC, IFRC — week of 17 Mar 2026"
+  },
+  {
+    name: "Child mortality",
+    color: "#0F6E56",
+    tagBg: "rgba(15,110,86,0.22)", tagTc: "#5DCAA5", tagBd: "#0F6E56",
+    tag: "Released 18 Mar 2026",
+    title: "Child mortality: Progress slowing dangerously",
+    sub: "UN IGME Levels & Trends in Child Mortality, 2025",
+    body: "4.9 million children died before age 5 in 2024, including 2.3 million newborns — nearly half of all under-5 deaths. Since 2015, the pace of reduction has slowed by more than 60%, from 3.9% annually to just 1.5%. For the first time, the report estimates deaths directly caused by severe acute malnutrition: over 100,000 children aged 1–59 months in 2024 — likely a significant undercount. Malaria remains the single largest infectious killer in this age group (17%), concentrated in Chad, DRC, Niger, and Nigeria. Sub-Saharan Africa accounts for 58% of all under-5 deaths. Children in conflict-affected settings are nearly 3× more likely to die before age 5. Declining global aid is placing critical child health programmes under growing pressure. Self-harm is now the leading cause of death among girls aged 15–19.",
+    stats: [
+      { l:"Under-5 deaths in 2024",         v:"4.9M",  bg:"rgba(216,90,48,0.18)",  tc:"#F0997B" },
+      { l:"Newborn deaths",                  v:"2.3M",  bg:"rgba(186,117,23,0.18)", tc:"#FAC775" },
+      { l:"Slowdown in progress post-2015",  v:">60%",  bg:"rgba(226,75,74,0.18)",  tc:"#F09595" },
+      { l:"Deaths from SAM (direct)",        v:"100K+", bg:"rgba(15,110,86,0.18)",  tc:"#5DCAA5" },
+    ],
+    prog: 51, pc: "#0F6E56", progLabel: "Decline in under-5 mortality rate since 2000",
+    lon: 20, lat: 5,
+    source: "Source: UN IGME / UNICEF / WHO / World Bank — Levels & Trends in Child Mortality Report, 18 March 2026"
+  }
+];
+
+const CHILD_DOTS = [
+  [28,-13],[17,12],[-1,12.5],[10,6],[37,9],[44,15],[68.5,24],[80,22],[85,27.5]
+];
+
+const canvas = document.getElementById("globe");
+const ctx = canvas.getContext("2d");
+const W=400, R=188, cx=200, cy=200;
+const proj = d3.geoOrthographic().scale(R).translate([cx,cy]).clipAngle(90);
+const path = d3.geoPath(proj, ctx);
+let rot=[60,0,0], targetRot=[...rot];
+let autoSpin=true, transitioning=false, activeIdx=-1;
+let dragStart=null, dragRot=null, worldData=null, lastT=null;
+
+function lerp(a,b,t){let d=b-a;while(d>180)d-=360;while(d<-180)d+=360;return a+d*t;}
+
+function draw(){
+  ctx.clearRect(0,0,W,W);
+  ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.fillStyle="#C5E3F5";ctx.fill();
+  if(worldData){
+    const land=topojson.feature(worldData,worldData.objects.land);
+    const borders=topojson.mesh(worldData,worldData.objects.countries,(a,b)=>a!==b);
+    ctx.beginPath();path(land);ctx.fillStyle="#7EAD68";ctx.fill();
+    ctx.strokeStyle="#527A41";ctx.lineWidth=0.4;ctx.stroke();
+    ctx.beginPath();path(borders);ctx.strokeStyle="rgba(255,255,255,0.3)";ctx.lineWidth=0.5;ctx.stroke();
+    ctx.beginPath();path(d3.geoGraticule()());ctx.strokeStyle="rgba(70,130,190,0.12)";ctx.lineWidth=0.4;ctx.stroke();
+  }
+  ctx.beginPath();ctx.arc(cx,cy,R+2,0,Math.PI*2);ctx.strokeStyle="rgba(50,110,200,0.15)";ctx.lineWidth=5;ctx.stroke();
+
+  CHILD_DOTS.forEach(([lon,lat])=>{
+    if(d3.geoDistance([lon,lat],proj.invert([cx,cy]))>Math.PI/2)return;
+    const pt=proj([lon,lat]);if(!pt)return;
+    ctx.beginPath();ctx.arc(pt[0],pt[1],4.5,0,Math.PI*2);
+    ctx.fillStyle=activeIdx===2?"rgba(15,110,86,0.95)":"rgba(15,110,86,0.55)";
+    ctx.fill();ctx.strokeStyle="rgba(255,255,255,0.55)";ctx.lineWidth=1;ctx.stroke();
+  });
+
+  REGIONS.slice(0,2).forEach((r,i)=>{
+    if(d3.geoDistance([r.lon,r.lat],proj.invert([cx,cy]))>Math.PI/2)return;
+    const pt=proj([r.lon,r.lat]);if(!pt)return;
+    const isActive=i===activeIdx,rad=isActive?12:7;
+    if(isActive){ctx.beginPath();ctx.arc(pt[0],pt[1],rad+9,0,Math.PI*2);ctx.strokeStyle=r.color;ctx.lineWidth=1.5;ctx.globalAlpha=0.3;ctx.stroke();ctx.globalAlpha=1;}
+    ctx.beginPath();ctx.arc(pt[0],pt[1],rad+3,0,Math.PI*2);ctx.fillStyle="rgba(255,255,255,0.15)";ctx.fill();
+    ctx.beginPath();ctx.arc(pt[0],pt[1],rad,0,Math.PI*2);ctx.fillStyle=r.color;ctx.fill();
+    ctx.strokeStyle="#fff";ctx.lineWidth=isActive?2.5:1.5;ctx.stroke();
+    if(isActive){
+      ctx.font="600 11px 'Segoe UI',sans-serif";ctx.textAlign="center";
+      ctx.strokeStyle="rgba(0,0,0,0.6)";ctx.lineWidth=3;
+      ctx.strokeText(r.name,pt[0],pt[1]-rad-9);
+      ctx.fillStyle="#fff";ctx.fillText(r.name,pt[0],pt[1]-rad-9);
+    }
+  });
+}
+
+function animate(ts){
+  if(!lastT)lastT=ts;
+  const dt=Math.min((ts-lastT)/1000,0.05);lastT=ts;
+  if(transitioning){
+    rot[0]=lerp(rot[0],targetRot[0],0.07);rot[1]=lerp(rot[1],targetRot[1],0.07);
+    if(Math.abs(targetRot[0]-rot[0])<0.25&&Math.abs(targetRot[1]-rot[1])<0.25){rot[0]=targetRot[0];rot[1]=targetRot[1];transitioning=false;}
+    proj.rotate(rot);draw();
+  } else if(autoSpin){rot[0]+=dt*9;proj.rotate(rot);draw();}
+  requestAnimationFrame(animate);
+}
+
+function goTo(idx){
+  activeIdx=idx;const r=REGIONS[idx];
+  targetRot=[-r.lon,-r.lat,0];transitioning=true;autoSpin=false;
+  document.getElementById("bspin").innerHTML="&#9654;";
+  document.getElementById("nlbl").textContent=r.name;
+  updatePanel(r,idx);updatePills();
+}
+
+function updatePanel(r,idx){
+  document.getElementById("empty-state").style.display="none";
+  document.getElementById("panel-content").style.display="block";
+  document.getElementById("info-panel").style.borderColor=r.color;
+  const tag=document.getElementById("i-tag");
+  tag.textContent=r.tag;tag.style.background=r.tagBg;tag.style.color=r.tagTc;tag.style.border=`0.5px solid ${r.tagBd}`;
+  document.getElementById("i-title").textContent=r.title;
+  document.getElementById("i-sub").textContent=r.sub;
+  document.getElementById("i-ctr").textContent=`${idx+1} / ${REGIONS.length}`;
+  document.getElementById("i-body").textContent=r.body;
+  document.getElementById("i-source").textContent=r.source;
+  document.getElementById("i-prog-label").textContent=r.progLabel;
+  const sEl=document.getElementById("i-stats");sEl.innerHTML="";
+  r.stats.forEach(s=>{const c=document.createElement("span");c.className="stat-chip";c.style.background=s.bg;c.style.color=s.tc;c.textContent=`${s.l}: ${s.v}`;sEl.appendChild(c);});
+  document.getElementById("i-prog").style.width=r.prog+"%";
+  document.getElementById("i-prog").style.background=r.pc;
+}
+
+function updatePills(){
+  document.querySelectorAll(".pill").forEach((p,i)=>{
+    const r=REGIONS[i];p.classList.toggle("active",i===activeIdx);
+    if(i===activeIdx){p.style.background=r.tagBg;p.style.color="#fff";p.style.borderColor=r.color;}
+    else{p.style.background="";p.style.color="";p.style.borderColor="";}
+  });
+}
+
+const pillsEl=document.getElementById("pills");
+REGIONS.forEach((r,i)=>{
+  const p=document.createElement("button");p.className="pill";
+  p.innerHTML=`<span class="pdot" style="background:${r.color}"></span>${r.name}`;
+  p.addEventListener("click",()=>goTo(i));pillsEl.appendChild(p);
+});
+
+document.getElementById("bprev").addEventListener("click",()=>goTo((activeIdx-1+REGIONS.length)%REGIONS.length));
+document.getElementById("bnext").addEventListener("click",()=>goTo((activeIdx+1)%REGIONS.length));
+document.getElementById("bspin").addEventListener("click",()=>{
+  autoSpin=!autoSpin;transitioning=false;
+  document.getElementById("bspin").innerHTML=autoSpin?"&#9646;&#9646;":"&#9654;";
+  document.getElementById("nlbl").textContent=autoSpin?"Auto-spinning":"Paused";
+});
+
+canvas.addEventListener("mousedown",e=>{dragStart=[e.clientX,e.clientY];dragRot=[...rot];autoSpin=false;transitioning=false;document.getElementById("bspin").innerHTML="&#9654;";document.getElementById("nlbl").textContent="Paused";});
+canvas.addEventListener("mousemove",e=>{if(!dragStart)return;rot[0]=dragRot[0]+(e.clientX-dragStart[0])*0.4;rot[1]=dragRot[1]-(e.clientY-dragStart[1])*0.4;proj.rotate(rot);draw();});
+canvas.addEventListener("mouseup",()=>{dragStart=null;});
+canvas.addEventListener("mouseleave",()=>{dragStart=null;});
+canvas.addEventListener("touchstart",e=>{const t=e.touches[0];dragStart=[t.clientX,t.clientY];dragRot=[...rot];autoSpin=false;transitioning=false;},{passive:true});
+canvas.addEventListener("touchmove",e=>{if(!dragStart)return;const t=e.touches[0];rot[0]=dragRot[0]+(t.clientX-dragStart[0])*0.4;rot[1]=dragRot[1]-(t.clientY-dragStart[1])*0.4;proj.rotate(rot);draw();},{passive:true});
+canvas.addEventListener("touchend",()=>{dragStart=null;});
+
+fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json")
+  .then(r=>r.json())
+  .then(data=>{worldData=data;draw();requestAnimationFrame(animate);});
+</script>
+</body>
+</html>
